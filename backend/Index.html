@@ -460,7 +460,7 @@ setTimeout(function(){
 
 
 const CONFIG = {
-  VERSION: '4.2',
+  VERSION: '4.3',
   API_URL: 'https:\x2F\x2Fscript.google.com/macros/s/AKfycbzkYXiwgENHM9WlCBCsuYkMDK347diwDi_aJPLrPHy7zTFO6OERgpIRVf3OrngYUwdDuw/exec',
   CLIENT_ID: '839186324818-8il0q3v9im62jn2vho8p89s227nb245g.apps.googleusercontent.com',
   GITHUB_URL: 'https:\x2F\x2Fictsru.github.io/NetPulse/',
@@ -1060,7 +1060,7 @@ function vReport(){
     <div class="report-grid fill">
       <form class="card rform" id="rform" novalidate onsubmit="submitReport(event)">
         <div class="fg4">
-          <div class="field req"><label class="f" for="rt">نوع المشكلة <span class="star">*</span></label><select id="rt" required><option value="">— اختر —</option>${ISSUE_TYPES.map(t=>`<option ${t===(p.issueType||DEFAULT_ISSUE)?'selected':''}>${t}</option>`).join('')}</select></div>
+          <div class="field req"><label class="f" for="rt">نوع المشكلة / حالة الشبكة <span class="star">*</span></label><select id="rt" required><option value="">— اختر —</option>${ISSUE_TYPES.map(t=>`<option ${t===(p.issueType||DEFAULT_ISSUE)?'selected':''}>${t}</option>`).join('')}</select></div>
           <div class="field req"><label class="f" for="rb">المبنى <span class="star">*</span></label><select id="rb" required>${buildingOptions(p.building||myBuilding())}</select></div>
           <div class="field"><label class="f" for="rs">الموقع التفصيلي</label><input type="text" id="rs" maxlength="120" placeholder="مثال: الدور الثاني — قاعة 214"></div>
           <div class="field"><label class="f" for="ro">وقت المشكلة</label><input type="datetime-local" id="ro" value="${localInput()}"></div>
@@ -1896,7 +1896,7 @@ NP_LOGOS['sru_logo'] = [
     });
   } catch (e) { console.warn('logo load failed', e); }
 })();
-window.NP_END = '4.2';   
+window.NP_END = '4.3';   
 </script>
 </body>
 </html>

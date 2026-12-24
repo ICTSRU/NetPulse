@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v4.3 — 2026-12-24
+- Report form: label «نوع المشكلة / حالة الشبكة»
+
 ## v4.2 — 2026-12-24
 - Fair-use policy ICTD-025P: status «مفعّلة»; section 13 «اعتماد الوثيقة» removed (TOC and page 6)
 

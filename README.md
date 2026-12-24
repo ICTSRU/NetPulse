@@ -19,9 +19,10 @@
 - «تسجيل الخروج» ينهي الجلسة ويوقف الدخول التلقائي على ذلك المتصفح حتى تدخل مرة أخرى.
 - كل دخول، تلقائيًا كان أو يدويًا، يُسجَّل في تبويب `SignInLog`.
 
-## التحديث
-1. في Apps Script: استبدل `Code.gs` و`Index`، ثم **Deploy ← Manage deployments ← Edit ← New version**.
-2. ارفع ملفات الواجهة إلى المستودع (GitHub Pages).
+## الإصدار والنشر التلقائي
+كل `push` إلى `main` ← رفع رقم الإصدار تلقائيًا إن كان الإصدار الحالي منشورًا (x.9 ← (x+1).0) ← تحديث CHANGELOG من رسائل الـ commits ← إعادة توليد `backend/Index.html` ← `clasp push` لمجلد `backend/` ونشره على رابط `/exec` نفسه ← وسم `vX.Y` وإصدار GitHub Release بالحزمة `SRU-NetPulse-vX.Y.zip`.
+سير العمل: `.github/workflows/release.yml` · الأسرار: `CLASPRC_JSON` · `SCRIPT_ID` · `DEPLOYMENT_ID`.
+لا حاجة لنسخ الملفات يدويًا إلى Apps Script.
 
 ## البيانات
 Google Sheet «SRU NetPulse DB — نبض الشبكة»: SignInLog · Users · Locations · NetworkStatus · SpeedTests · Tickets · TicketLog · Feedback · Sessions · Team · WeeklyKPIs.

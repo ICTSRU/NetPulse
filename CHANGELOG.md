@@ -15,6 +15,10 @@
   - Speed test: three panels — gauge & controls · speed, verdict and quality score · connection details.
   - Team dashboard: KPI row + 3×2 grid (trend, open by building, speed by building, latest tickets, not-resolved feedback, building status).
 - Phones keep normal page scrolling (a full form cannot fit a phone screen).
+### Added — automatic release & deploy
+- `.github/workflows/release.yml`: every push to `main` bumps the version when the current one is already released (x.9 → (x+1).0), rebuilds `backend/Index.html`, pushes `backend/` to Apps Script with clasp and redeploys the same `/exec` URL, then tags `vX.Y` and publishes a GitHub Release with `SRU-NetPulse-vX.Y.zip`.
+- `scripts/release.py`: version marks (Code.gs, index.html, privacy.html, README), CHANGELOG entries from commit messages, release package.
+- Repository secrets: `CLASPRC_JSON` · `SCRIPT_ID` · `DEPLOYMENT_ID`.
 
 ## v3.7 — 2026-11-02
 ### Added — attachments on reports

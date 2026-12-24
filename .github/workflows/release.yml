@@ -1,0 +1,92 @@
+# Release & Deploy — نبض الشبكة (SRU NetPulse)
+# Every push to main:
+# 1) if the current version is already released (tag exists) -> bump x.y (x.9 -> (x+1).0), update
+#    Code.gs / index.html / privacy.html / README / CHANGELOG (from commit messages)
+# 2) rebuild backend/Index.html from index.html (tools/build-index.py: logos embedded, Apps Script hardening)
+#    and commit both back [skip ci]
+# 3) clasp push backend/ + redeploy on the SAME /exec URL (DEPLOYMENT_ID)
+# 4) git tag vX.Y + GitHub Release with SRU-NetPulse-vX.Y.zip
+# GitHub Pages (index.html) updates from main automatically.
+name: Release & Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-deploy
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Build tools
+        run: |
+          pip install --quiet pillow
+          npm --prefix tools/node install --silent
+
+      - name: Decide version, rebuild Index.html
+        id: ver
+        run: |
+          git config user.name  "ITOC Release Bot"
+          git config user.email "itoc@sr.edu.sa"
+          CUR=$(python scripts/release.py current)
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          RANGE=${LAST_TAG:+$LAST_TAG..HEAD}
+          git log ${RANGE:--20} --no-merges --pretty=format:'%s' | grep -v '\[skip ci\]' | grep -v '^chore(release)' | sed 's/^/- /' > /tmp/notes.txt || true
+          if git rev-parse -q --verify "refs/tags/v$CUR" >/dev/null; then
+            NEW=$(python scripts/release.py bump --notes-file /tmp/notes.txt)
+          else
+            NEW=$CUR
+            python scripts/release.py ensure-changelog --notes-file /tmp/notes.txt >/dev/null
+          fi
+          python tools/build-index.py .
+          git add -A backend index.html privacy.html README.md CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): v$NEW [skip ci]"
+            git push origin HEAD:main
+          fi
+          echo "version=$NEW" >> "$GITHUB_OUTPUT"
+          echo "### Release v$NEW" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy Apps Script (same /exec URL)
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          npm i -g @google/clasp@2.4.2
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"backend"}' "$SCRIPT_ID" > .clasp.json
+          clasp push -f
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "v${{ steps.ver.outputs.version }}"
+          rm -f .clasp.json ~/.clasprc.json
+          echo "Deployed v${{ steps.ver.outputs.version }} to Apps Script" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tag & GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.ver.outputs.version }}
+          ZIP=$(python scripts/release.py package)
+          python scripts/release.py notes "$V" > /tmp/rn.md
+          git tag -f "v$V" && git push -f origin "v$V"
+          gh release delete "v$V" -y 2>/dev/null || true
+          gh release create "v$V" "$ZIP" --title "v$V — نبض الشبكة SRU NetPulse" --notes-file /tmp/rn.md

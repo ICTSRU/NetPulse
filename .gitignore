@@ -1,0 +1,6 @@
+dist/
+.clasp.json
+.clasprc.json
+node_modules/
+_demo.html
+__pycache__/

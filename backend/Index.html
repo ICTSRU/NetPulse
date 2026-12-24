@@ -460,7 +460,7 @@ setTimeout(function(){
 
 
 const CONFIG = {
-  VERSION: '3.9',
+  VERSION: '4.0',
   API_URL: 'https:\x2F\x2Fscript.google.com/macros/s/AKfycbzkYXiwgENHM9WlCBCsuYkMDK347diwDi_aJPLrPHy7zTFO6OERgpIRVf3OrngYUwdDuw/exec',
   CLIENT_ID: '839186324818-8il0q3v9im62jn2vho8p89s227nb245g.apps.googleusercontent.com',
   GITHUB_URL: 'https:\x2F\x2Fictsru.github.io/NetPulse/',
@@ -485,6 +485,7 @@ let DEPARTMENTS = [
  {label:"الإدارة التنفيذية للخدمات المشتركة",items:["الإدارة التنفيذية للخدمات المشتركة","إدارة الشؤون المالية","إدارة رأس المال البشري","إدارة المرافق","الإدارة الهندسية","إدارة المشتريات","إدارة المستودعات"]}
 ];
 
+const DEFAULT_ISSUE = 'بطء الإنترنت';
 const ISSUE_TYPES = ['بطء الإنترنت','انقطاع كامل','انقطاع متقطع','ضعف إشارة Wi-Fi','تعذّر الاتصال بالشبكة اللاسلكية','تعذّر تسجيل الدخول للشبكة','بطء نظام أو منصة محددة','أخرى'];
 const T_STATUS = {open:['مفتوح','c-bad'],review:['قيد المراجعة','c-info'],progress:['قيد المعالجة','c-warn'],resolved:['تم الحل','c-ok'],closed:['مغلق','c-grey']};
 const N_STATUS = {ok:['مستقرة','c-ok','var(--ok)'],warn:['تنبيه','c-warn','var(--warn)'],slow:['يوجد بطء','c-bad','var(--bad)'],down:['انقطاع','c-bad','var(--bad)'],maintenance:['صيانة مجدولة','c-info','var(--info)'],unknown:['لا توجد بيانات','c-grey','var(--grey)']};
@@ -1051,15 +1052,13 @@ function deptOptions(){
   return `<option value="">— اختر الجهة —</option>` + DEPARTMENTS.map(g=>`<optgroup label="${esc(g.label)}">${g.items.map(i=>`<option>${esc(i)}</option>`).join('')}</optgroup>`).join(''); }
 function vReport(){
   const p = S.prefill || {}; S.prefill=null;
-  let dept=''; try{ dept=localStorage.getItem('np_dept')||''; }catch(e){}
   const lt = S.lastTest;
   $('#main').innerHTML = `<div class="view">
     ${head('file-warning','الإبلاغ عن مشكلة','ساعدنا في تحسين الخدمة بالإبلاغ عن أي مشكلة في الإنترنت — الحقول المعلّمة بـ <span class="star">*</span> مطلوبة.')}
     <div class="report-grid fill">
       <form class="card rform" id="rform" novalidate onsubmit="submitReport(event)">
         <div class="fg4">
-          <div class="field req"><label class="f" for="rd">الكلية / الجهة <span class="star">*</span></label><select id="rd" required>${deptOptions()}</select></div>
-          <div class="field req"><label class="f" for="rt">نوع المشكلة <span class="star">*</span></label><select id="rt" required><option value="">— اختر —</option>${ISSUE_TYPES.map(t=>`<option ${t===p.issueType?'selected':''}>${t}</option>`).join('')}</select></div>
+          <div class="field req"><label class="f" for="rt">نوع المشكلة <span class="star">*</span></label><select id="rt" required><option value="">— اختر —</option>${ISSUE_TYPES.map(t=>`<option ${t===(p.issueType||DEFAULT_ISSUE)?'selected':''}>${t}</option>`).join('')}</select></div>
           <div class="field req"><label class="f" for="rb">المبنى <span class="star">*</span></label><select id="rb" required>${buildingOptions(p.building||myBuilding())}</select></div>
           <div class="field"><label class="f" for="rs">الموقع التفصيلي</label><input type="text" id="rs" maxlength="120" placeholder="مثال: الدور الثاني — قاعة 214"></div>
           <div class="field"><label class="f" for="ro">وقت المشكلة</label><input type="datetime-local" id="ro" value="${localInput()}"></div>
@@ -1097,7 +1096,6 @@ function vReport(){
       </aside>
     </div>
   </div>`;
-  if (dept && [...$('#rd').options].some(o=>o.value===dept)) $('#rd').value = dept;
   S.files = []; initDropzone();
   
   document.querySelectorAll('#rform .field.req select, #rform .field.req input').forEach(el =>
@@ -1184,12 +1182,11 @@ async function submitReport(ev){
   ev.preventDefault();
   if (!validateReport()) return;
   const b=$('#rsend'); b.disabled=true; b.innerHTML=(S.files&&S.files.length)?'جارٍ رفع المرفقات والإرسال…':'جارٍ الإرسال…';
-  const data = { department:$('#rd').value, issueType:$('#rt').value, building:$('#rb').value, spot:$('#rs').value.trim(),
+  const data = { issueType:$('#rt').value, building:$('#rb').value, spot:$('#rs').value.trim(),
     occurredAt: $('#ro').value ? new Date($('#ro').value).toISOString() : '', connection:$('#rc').value,
     description:$('#rx').value.trim(), mobile:$('#rm').value.trim(), test: $('#ra').checked && S.lastTest ? {download:S.lastTest.download,upload:S.lastTest.upload,ping:S.lastTest.ping,jitter:S.lastTest.jitter,loss:S.lastTest.loss} : null,
     attachments: (S.files||[]).map(f=>({name:f.name,type:f.type,data:f.data})) };
   try {
-    try{ localStorage.setItem('np_dept', data.department); }catch(e){}
     setMyBuilding(data.building);
     const out = await api('createTicket',{data});
     if (!S.user.mobile) S.user.mobile = data.mobile;
@@ -1229,7 +1226,7 @@ async function openTicket(id){
         <span>الحالة</span><div>${chip(T_STATUS,t.status)} ${staff?chip(PRIO,t.priority):''}</div>
         ${staff?`<span>المُبلِّغ</span><div>${esc(t.name)} <span class="en hint">${esc(t.email)}</span></div>`:''}
         ${t.mobile?`<span>الجوال</span><div><a class="en" href="tel:${esc(t.mobile)}">${esc(t.mobile)}</a></div>`:''}
-        <span>الجهة</span><div>${esc(t.department||'—')}</div>
+        ${t.department?`<span>الجهة</span><div>${esc(t.department)}</div>`:''}
         <span>الموقع</span><div>${esc(t.building)}${t.spot?' — '+esc(t.spot):''}</div>
         <span>نوع المشكلة</span><div>${esc(t.issueType)} <span class="hint">(${esc(t.connection||'')})</span></div>
         <span>وقت المشكلة</span><div>${fmtDT(t.occurredAt)}</div>
@@ -1522,7 +1519,7 @@ async function demoApi(action,p){
     case 'saveProfile': { if(!mobileOk(p.data.mobile)) throw new Error(ERR_AR.BAD_MOBILE); db.mobile=demoNorm(p.data.mobile); demoSave(db); return {ok:true,mobile:db.mobile,name:p.data.name}; }
     case 'getStatus': return {ok:true,buildings:demoStatus(db)};
     case 'saveSpeedTest': db.tests.unshift({at:new Date().toISOString(),building:p.data.building,down:p.data.download,up:p.data.upload,ping:p.data.ping}); demoSave(db); return {ok:true};
-    case 'createTicket': { const d=p.data; if(!d.building||!d.issueType||!d.department) throw new Error(ERR_AR.MISSING_FIELDS);
+    case 'createTicket': { const d=p.data; if(!d.building||!d.issueType) throw new Error(ERR_AR.MISSING_FIELDS);
       const id='NP-'+(++db.seq); const now=new Date().toISOString();
       if(!mobileOk(d.mobile)) throw new Error(ERR_AR.BAD_MOBILE); if(!db.mobile) db.mobile=demoNorm(d.mobile);
       db.tickets.unshift({id,mobile:demoNorm(d.mobile),createdAt:now,email:u.email,name:u.name,department:d.department,building:d.building,spot:d.spot,issueType:d.issueType,connection:d.connection,occurredAt:d.occurredAt||now,description:d.description,status:'open',priority:d.issueType==='انقطاع كامل'?'high':'medium',assignee:'',firstResponseAt:'',resolvedAt:'',updatedAt:now,resolution:'',test:d.test,attachments:(d.attachments||[]).map(a=>({name:a.name,type:a.type,size:Math.round(a.data.length*0.75),url:a.data}))});
@@ -1896,7 +1893,7 @@ NP_LOGOS['sru_logo'] = [
     });
   } catch (e) { console.warn('logo load failed', e); }
 })();
-window.NP_END = '3.9';   
+window.NP_END = '4.0';   
 </script>
 </body>
 </html>

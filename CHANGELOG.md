@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v4.0 — 2026-12-24
+- Report form: department field removed; issue type defaults to «بطء الإنترنت»; server no longer requires department
+
 ## v3.9 — 2026-12-24
 - Staff tab «الملصقات»: print or save the A4 poster (office + print-shop bleed) and the 16:9 screen design (PDF, Full HD and 4K PNG)
 

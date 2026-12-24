@@ -390,10 +390,8 @@ function saveSpeedTest_(user, d) {
 
 function createTicket_(user, d) {
   const desc = clean_(d.description, 500);
-  if (!d.building || !d.issueType || !d.department) throw new Error('MISSING_FIELDS');   // description is optional
+  if (!d.building || !d.issueType) throw new Error('MISSING_FIELDS');   // description and department are optional (v4.0: department field removed from the form)
   // @srcolleges.org accounts may only choose one of the four colleges
-  const COLLEGES_ONLY = ['كلية الطب', 'كلية التمريض', 'كلية العلوم التطبيقية', 'كلية الأعمال'];
-  if (/@srcolleges\.org$/.test(user.email) && COLLEGES_ONLY.indexOf(String(d.department)) === -1) throw new Error('MISSING_FIELDS');
   const mobile = normalizeMobile_(d.mobile);
   const row0 = userRow_(user.email);
   if (!row0 || !row0.Mobile) upsertUserMobile_(user, mobile);
@@ -790,7 +788,6 @@ function notifyNewTicket_(id, user, d, desc) {
           ['رقم البلاغ', '<b style="font-size:16px;color:#501e8c">' + esc_(id) + '</b>'],
           ['المُبلِّغ', esc_(user.name) + '<br><span style="color:#6b5a80" dir="ltr">' + esc_(user.email) + '</span>'],
           ['الجوال', '<a href="tel:' + esc_(d.mobile) + '" style="color:#0a6eaa;text-decoration:none" dir="ltr">' + esc_(d.mobile) + '</a>'],
-          ['الجهة', esc_(d.department || '—')],
           ['الموقع', esc_(d.building) + (d.spot ? ' — ' + esc_(d.spot) : '')],
           ['نوع المشكلة', esc_(d.issueType) + ' <span style="color:#6b5a80">(' + esc_(d.connection || '') + ')</span>'],
           ['آخر قياس', '<span dir="ltr">' + esc_(t) + '</span>'],

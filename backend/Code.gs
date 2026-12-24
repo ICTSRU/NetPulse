@@ -2,7 +2,7 @@
  * ============================================================
  *  نبض الشبكة — SRU NetPulse (منصة جودة الإنترنت)
  *  Backend: Google Apps Script + Google Sheets
- *  Version: 3.7  (2026-11-02)
+ *  Version: 3.8  (2026-12-24)
  *  Owner:   ICTD — IT Operations Center (ITOC)
  * ============================================================
  *  Script Properties (Project Settings → Script properties):
@@ -35,7 +35,7 @@
 const DEFAULT_CLIENT_ID = '839186324818-8il0q3v9im62jn2vho8p89s227nb245g.apps.googleusercontent.com';
 const DEFAULT_APP_URL = 'https://ictsru.github.io/NetPulse/';
 
-const APP = { NAME: 'SRU NetPulse', VERSION: '3.7' };
+const APP = { NAME: 'SRU NetPulse', VERSION: '3.8' };
 
 const SHEETS = {
   SIGNIN:   { name: 'SignInLog',     headers: ['Timestamp', 'Email', 'Name', 'Date', 'Time', 'Role', 'Client', 'Mobile'] },
@@ -46,7 +46,7 @@ const SHEETS = {
   TICKETS:  { name: 'Tickets',       headers: ['TicketId', 'CreatedAt', 'Email', 'Name', 'Department', 'Building', 'Spot', 'IssueType', 'Connection', 'OccurredAt', 'Description', 'Status', 'Priority', 'Assignee', 'FirstResponseAt', 'ResolvedAt', 'UpdatedAt', 'Resolution', 'DownloadMbps', 'UploadMbps', 'PingMs', 'Mobile', 'Feedback', 'FeedbackAt', 'ReopenCount', 'AssigneeEmail', 'Attachments'] },
   LOG:      { name: 'TicketLog',     headers: ['Timestamp', 'TicketId', 'Action', 'Status', 'Note', 'By'] },
   FEEDBACK: { name: 'Feedback',      headers: ['Timestamp', 'TicketId', 'Email', 'Answer', 'Note', 'Building', 'IssueType', 'Cycle'] },
-  SESS:     { name: 'Sessions',      headers: ['TokenHash', 'Email', 'Created', 'Expires'] },
+  SESS:     { name: 'Sessions',      headers: ['TokenHash', 'Email', 'Created', 'Expires', 'Name', 'Picture', 'Via'] },
   TEAM:     { name: 'Team',          headers: ['Name', 'Title', 'Unit', 'Email', 'Active', 'SortOrder'] },
   WEEKLY:   { name: 'WeeklyKPIs',    headers: ['WeekStart', 'WeekEnd', 'NewTickets', 'Resolved', 'OpenAtEnd', 'SatisfactionPct', 'ResponseRatePct', 'Answers', 'AvgFirstResponseMin', 'AvgResolveHours', 'Reopened', 'ReopenPct', 'AutoClosed', 'TopBuilding', 'TopIssue', 'SpeedTests', 'MedianDownMbps', 'SentTo', 'SentAt'] }
 };
@@ -122,7 +122,7 @@ function sessionUser_(otpToken) {
 const OTP_TTL_SEC = 600;          // code valid 10 minutes
 const OTP_MAX_TRIES = 5;          // wrong attempts per code
 const OTP_MAX_SENDS = 5;          // codes per e-mail per hour
-const SESSION_DAYS = 14;          // signed-in period after a successful code
+const SESSION_DAYS = 30;          // automatic sign-in period (v3.8: Google sign-in on the GitHub page and e-mail code)
 
 function sha_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))
@@ -164,11 +164,36 @@ function otpVerify_(rawEmail, rawCode) {
     throw new Error('OTP_WRONG');
   }
   cache.remove(key);
-  const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
+  return { ok: true, token: issueSession_({ email: email, name: '', picture: '' }, 'otp'), days: SESSION_DAYS };
+}
+
+/** Creates a NetPulse session (v3.8). Only the SHA-256 of the token is stored. */
+function issueSession_(user, via) {
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   const now = new Date(), exp = new Date(now.getTime() + SESSION_DAYS * 86400000);
-  appendRow_(SHEETS.SESS, { TokenHash: sha_(token), Email: email, Created: now, Expires: exp });
-  cache.put('sess_' + sha_(token), email, 21600);
-  return { ok: true, token: token, days: SESSION_DAYS };
+  appendRow_(SHEETS.SESS, { TokenHash: sha_(token), Email: user.email, Created: now, Expires: exp,
+    Name: clean_(user.name || '', 120), Picture: clean_(user.picture || '', 300), Via: via || '' });
+  CacheService.getScriptCache().put('sess_' + sha_(token), user.email, 21600);
+  return token;
+}
+
+/** GitHub page with a saved session: identifies the user without Google (automatic sign-in). */
+function sessionAuth_(token) {
+  const email = otpSessionEmail_(String(token || ''));
+  if (!email) throw new Error('AUTH_INVALID');
+  const domain = email.split('@')[1] || '';
+  if (allowedDomains_().indexOf(domain) === -1) throw new Error('AUTH_DOMAIN');
+  const row = userRow_(email);
+  const th = sha_(token);
+  const cache = CacheService.getScriptCache();
+  let meta = JSON.parse(cache.get('sessm_' + th) || 'null');
+  if (!meta) {
+    const r = readAll_(SHEETS.SESS).find(x => x.TokenHash === th) || {};
+    meta = { name: String(r.Name || ''), picture: String(r.Picture || '') };
+    cache.put('sessm_' + th, JSON.stringify(meta), 21600);
+  }
+  const name = (row && row.Name) ? String(row.Name) : meta.name;
+  return { email: email, name: name || email.split('@')[0], nameMissing: !name, picture: meta.picture, role: roleOf_(email), via: 'session' };
 }
 
 function otpSessionEmail_(token) {
@@ -198,8 +223,14 @@ function doPost(e) {
     // Machine-to-machine endpoint for monitoring tools (n8n / Zabbix / PRTG / Meraki webhooks)
     if (action === 'pushStatus') return json_(pushStatus_(body));
 
-    const user = authenticate_(body.idToken);
-    return json_(route_(action, user, body));
+    if (action === 'logout') { otpLogout_(body.sessionToken); return json_({ ok: true }); }
+
+    // v3.8 automatic sign-in: a saved session token, otherwise a fresh Google ID token
+    const fromGoogle = !body.sessionToken;
+    const user = fromGoogle ? authenticate_(body.idToken) : sessionAuth_(body.sessionToken);
+    const out = route_(action, user, body);
+    if (fromGoogle && action === 'login' && out && out.ok) out.sessionToken = issueSession_(user, 'google');
+    return json_(out);
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
@@ -600,7 +631,15 @@ function feedback_(user, d) {
 }
 
 /** Daily trigger: close tickets left «تم الحل» with no answer for AUTOCLOSE_DAYS. */
+/** Daily (v3.8): removes expired sign-in sessions from the Sessions tab. */
+function purgeSessions_() {
+  const sh = sheet_(SHEETS.SESS); const v = sh.getDataRange().getValues(); const ce = v[0].indexOf('Expires');
+  const now = new Date();
+  for (let i = v.length - 1; i >= 1; i--) if (v[i][ce] && new Date(v[i][ce]) < now) sh.deleteRow(i + 1);
+}
+
 function autoCloseResolved() {
+  try { purgeSessions_(); } catch (e) {}
   const days = Number(prop_('AUTOCLOSE_DAYS')) || 3;
   const limit = Date.now() - days * 86400000;
   const sh = sheet_(SHEETS.TICKETS);

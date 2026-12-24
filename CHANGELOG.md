@@ -1,5 +1,21 @@
 # Changelog — SRU NetPulse
 
+## v3.8 — 2026-12-24
+### Added — automatic sign-in
+- **GitHub page:** after the first sign-in the server issues a NetPulse session (30 days) kept in the browser; later visits open the platform directly, with no Google step and no click.
+- **First visit:** Google One Tap with `auto_select` (FedCM) signs in with the university account already signed in to the browser (@sr.edu.sa or @srcolleges.org); the Google button stays as a fallback.
+- Branded ITOC sign-in screen shows «جارٍ الدخول تلقائيًا…», plus «الدخول بحساب جامعي آخر» and «إيقاف الدخول التلقائي».
+- Sign-out ends the session on the server and pauses automatic sign-in on that browser until the user signs in again.
+- Every automatic entry is still written to `SignInLog`.
+- Backend: `Sessions` tab gains Name, Picture, Via (added automatically); only the SHA-256 of each token is stored; new `logout` action; expired sessions are purged by the daily trigger. Apps Script page (@sr.edu.sa) was already automatic and is unchanged.
+### Changed — interface aligned with the other ITOC platforms
+- SRU shell: white brand bar (SRU logo right, ICTD logo left, 40 px) → «SRU Tech Background · Network» band with the NetPulse mark, version badge and user chip → horizontal tabs (the side menu is removed) → dark tech footer with «For Support itoc@sr.edu.sa» and the ITOC logo.
+- **One-screen pages:** on laptops and desktops (tested 1280×620, 1366×650, 1920×950) no page scrolls; long lists (tickets, buildings, policy viewer) scroll inside their own panel.
+  - Report form: 4-column grid, description and attachments side by side, «إرسال البلاغ» always visible.
+  - Speed test: three panels — gauge & controls · speed, verdict and quality score · connection details.
+  - Team dashboard: KPI row + 3×2 grid (trend, open by building, speed by building, latest tickets, not-resolved feedback, building status).
+- Phones keep normal page scrolling (a full form cannot fit a phone screen).
+
 ## v3.7 — 2026-11-02
 ### Added — attachments on reports
 - «المرفقات» field on «الإبلاغ عن مشكلة»: up to **3 files**, **5 MB each / 10 MB total** — images (JPG, PNG, WEBP, GIF, HEIC), PDF, text/log, Word (.docx), Excel (.xlsx).

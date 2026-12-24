@@ -1063,7 +1063,7 @@ function vReport(){
     <div class="report-grid fill">
       <form class="card rform" id="rform" novalidate onsubmit="submitReport(event)">
         <div class="fg4">
-          <div class="field req"><label class="f" for="rt">نوع المشكلة <span class="star">*</span></label><select id="rt" required><option value="">— اختر —</option>${ISSUE_TYPES.map(t=>`<option ${t===(p.issueType||DEFAULT_ISSUE)?'selected':''}>${t}</option>`).join('')}</select></div>
+          <div class="field req"><label class="f" for="rt">نوع المشكلة / حالة الشبكة <span class="star">*</span></label><select id="rt" required><option value="">— اختر —</option>${ISSUE_TYPES.map(t=>`<option ${t===(p.issueType||DEFAULT_ISSUE)?'selected':''}>${t}</option>`).join('')}</select></div>
           <div class="field req"><label class="f" for="rb">المبنى <span class="star">*</span></label><select id="rb" required>${buildingOptions(p.building||myBuilding())}</select></div>
           <div class="field"><label class="f" for="rs">الموقع التفصيلي</label><input type="text" id="rs" maxlength="120" placeholder="مثال: الدور الثاني — قاعة 214"></div>
           <div class="field"><label class="f" for="ro">وقت المشكلة</label><input type="datetime-local" id="ro" value="${localInput()}"></div>

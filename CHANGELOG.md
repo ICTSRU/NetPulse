@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v4.2 — 2026-12-24
+- Fair-use policy ICTD-025P: status «مفعّلة»; section 13 «اعتماد الوثيقة» removed (TOC and page 6)
+
 ## v4.1 — 2026-12-24
 - Issue type «الشبكة مستقرة» (default): saved as a closed positive note, thank-you e-mail, no team alert, excluded from all KPIs and the weekly report
 

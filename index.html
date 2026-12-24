@@ -698,7 +698,7 @@ function signOut(expired){
   if (expired===true && !DEMO) googleInit(true);
 }
 function startApp(out){
-  S.user = out.user; S.locations = out.locations; S.buildings = out.buildings; S.tickets = out.tickets || []; S.teamList = out.team || []; S.policyUrl = out.policyUrl || (HOSTED ? '' : CONFIG.POLICY_URL);
+  S.user = out.user; S.locations = out.locations; S.buildings = out.buildings; S.tickets = out.tickets || []; S.teamList = out.team || []; S.policyUrl = CONFIG.GITHUB_URL + CONFIG.POLICY_URL;   /* v4.4: one source of truth — the policy PDF in the repo (POLICY_URL Drive copy no longer used) */
   $('#signin').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#demoBanner').classList.toggle('hidden', !DEMO);
   $('#uName').textContent = S.user.name;

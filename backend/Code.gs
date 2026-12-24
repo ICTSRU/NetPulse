@@ -56,6 +56,10 @@ const NET_STATUS    = ['ok', 'warn', 'slow', 'down', 'maintenance', 'unknown'];
 const PRIORITIES    = ['low', 'medium', 'high', 'critical'];
 const ROLES         = ['user', 'tech', 'admin'];
 
+/** v4.1: «الشبكة مستقرة» is a positive note, not a problem — saved closed and kept out of every KPI. */
+const POSITIVE_ISSUE = 'الشبكة مستقرة';
+const isPositive_ = r => String(r.IssueType || r.issueType || '') === POSITIVE_ISSUE;
+
 const STATUS_AR = { open: 'مفتوح', review: 'قيد المراجعة', progress: 'قيد المعالجة', resolved: 'تم الحل', closed: 'مغلق' };
 
 /* ---------------- Entry points ---------------- */
@@ -411,6 +415,7 @@ function createTicket_(user, d) {
 
   const attachments = files.length ? saveAttachments_(id, user, files) : [];
   d.attachmentsSaved = attachments;
+  const positive = isPositive_(d);
   {
     const now = new Date();
     appendRow_(SHEETS.TICKETS, {
@@ -418,18 +423,19 @@ function createTicket_(user, d) {
       Department: clean_(d.department, 150), Building: clean_(d.building, 120), Spot: clean_(d.spot, 120),
       IssueType: clean_(d.issueType, 80), Connection: clean_(d.connection, 40),
       OccurredAt: d.occurredAt ? new Date(d.occurredAt) : now, Description: desc,
-      Status: 'open', Priority: suggestPriority_(d), Assignee: '', FirstResponseAt: '', ResolvedAt: '',
-      UpdatedAt: now, Resolution: '',
+      Status: positive ? 'closed' : 'open', Priority: positive ? 'low' : suggestPriority_(d), Assignee: '', FirstResponseAt: '',
+      ResolvedAt: positive ? now : '', UpdatedAt: now, Resolution: positive ? 'ملاحظة إيجابية — الشبكة مستقرة' : '',
       DownloadMbps: d.test ? num_(d.test.download) : '', UploadMbps: d.test ? num_(d.test.upload) : '',
       PingMs: d.test ? num_(d.test.ping) : '', Mobile: "'" + mobile,
       Attachments: attachments.length ? JSON.stringify(attachments) : ''
     });
-    appendRow_(SHEETS.LOG, { Timestamp: now, TicketId: id, Action: 'created', Status: 'open',
+    appendRow_(SHEETS.LOG, { Timestamp: now, TicketId: id, Action: positive ? 'positive' : 'created', Status: positive ? 'closed' : 'open',
       Note: attachments.length ? 'مرفقات: ' + attachments.length : '', By: user.email });
   }
 
-  notifyNewTicket_(id, user, d, desc);
-  return { ok: true, ticketId: id };
+  if (positive) notifyPositive_(id, user, d);
+  else notifyNewTicket_(id, user, d, desc);
+  return { ok: true, ticketId: id, positive: positive };
 }
 
 /* ---------------- Attachments (v3.7) ----------------
@@ -755,6 +761,20 @@ function sendMail_(to, subject, html, preheader) {
   }
 }
 
+/** Thank-you e-mail for a positive note (no team alert). */
+function notifyPositive_(id, user, d) {
+  sendMail_(user.email, 'شكرًا لملاحظتك ' + id + ' — نبض الشبكة',
+    mailShell_({
+      preheader: 'سجّلنا ملاحظتك بأن الشبكة مستقرة في ' + d.building,
+      title: 'شكرًا لملاحظتك',
+      intro: 'مرحبًا ' + esc_(user.name) + '، سجّلنا ملاحظتك بأن الشبكة مستقرة. ملاحظاتك الإيجابية تساعدنا على معرفة ما يعمل جيدًا.',
+      rows: [['رقم الملاحظة', '<b style="font-size:16px;color:#501e8c">' + esc_(id) + '</b>'],
+             ['الموقع', esc_(d.building) + (d.spot ? ' — ' + esc_(d.spot) : '')],
+             ['الوقت', fmtDate_(new Date())]],
+      note: 'إن واجهت أي مشكلة لاحقًا فأرسل بلاغًا جديدًا من المنصة واختر نوع المشكلة المناسب.'
+    }), 'شكرًا لملاحظتك ' + id);
+}
+
 function notifyNewTicket_(id, user, d, desc) {
   const rows = [
     ['رقم البلاغ', '<b style="font-size:16px;color:#501e8c">' + esc_(id) + '</b>'],
@@ -933,7 +953,7 @@ function sendWeeklyReport() {
   const tz = 'Asia/Riyadh';
   const end = new Date(Utilities.formatDate(new Date(), tz, "yyyy-MM-dd'T'00:00:00") + '+03:00');   // today 00:00 Riyadh
   const start = new Date(end.getTime() - 7 * 86400000), prevStart = new Date(start.getTime() - 7 * 86400000);
-  const T = readAll_(SHEETS.TICKETS), F = readAll_(SHEETS.FEEDBACK), S = readAll_(SHEETS.TESTS), L = readAll_(SHEETS.LOG);
+  const T = readAll_(SHEETS.TICKETS).filter(r => !isPositive_(r)), F = readAll_(SHEETS.FEEDBACK), S = readAll_(SHEETS.TESTS), L = readAll_(SHEETS.LOG);
   const w = weekStats_(start, end, T, F, S, L), p = weekStats_(prevStart, start, T, F, S, L);
   const tg = { sat: Number(prop_('TARGET_SAT')) || 85, resp: Number(prop_('TARGET_RESPONSE_MIN')) || 60,
                res: Number(prop_('TARGET_RESOLVE_HOURS')) || 24, reo: Number(prop_('TARGET_REOPEN_PCT')) || 10 };

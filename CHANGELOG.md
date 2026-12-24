@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v4.4 — 2026-12-24
+- Policy page always shows the repo PDF (ICTD-025P) — the Drive copy from POLICY_URL is no longer used
+
 ## v4.3 — 2026-12-24
 - Report form: label «نوع المشكلة / حالة الشبكة»
 

@@ -460,7 +460,7 @@ setTimeout(function(){
 
 
 const CONFIG = {
-  VERSION: '4.3',
+  VERSION: '4.4',
   API_URL: 'https:\x2F\x2Fscript.google.com/macros/s/AKfycbzkYXiwgENHM9WlCBCsuYkMDK347diwDi_aJPLrPHy7zTFO6OERgpIRVf3OrngYUwdDuw/exec',
   CLIENT_ID: '839186324818-8il0q3v9im62jn2vho8p89s227nb245g.apps.googleusercontent.com',
   GITHUB_URL: 'https:\x2F\x2Fictsru.github.io/NetPulse/',
@@ -695,7 +695,7 @@ function signOut(expired){
   if (expired===true && !DEMO) googleInit(true);
 }
 function startApp(out){
-  S.user = out.user; S.locations = out.locations; S.buildings = out.buildings; S.tickets = out.tickets || []; S.teamList = out.team || []; S.policyUrl = out.policyUrl || (HOSTED ? '' : CONFIG.POLICY_URL);
+  S.user = out.user; S.locations = out.locations; S.buildings = out.buildings; S.tickets = out.tickets || []; S.teamList = out.team || []; S.policyUrl = CONFIG.GITHUB_URL + CONFIG.POLICY_URL;   
   $('#signin').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#demoBanner').classList.toggle('hidden', !DEMO);
   $('#uName').textContent = S.user.name;
@@ -1896,7 +1896,7 @@ NP_LOGOS['sru_logo'] = [
     });
   } catch (e) { console.warn('logo load failed', e); }
 })();
-window.NP_END = '4.3';   
+window.NP_END = '4.4';   
 </script>
 </body>
 </html>

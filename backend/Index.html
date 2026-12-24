@@ -460,7 +460,7 @@ setTimeout(function(){
 
 
 const CONFIG = {
-  VERSION: '4.0',
+  VERSION: '4.1',
   API_URL: 'https:\x2F\x2Fscript.google.com/macros/s/AKfycbzkYXiwgENHM9WlCBCsuYkMDK347diwDi_aJPLrPHy7zTFO6OERgpIRVf3OrngYUwdDuw/exec',
   CLIENT_ID: '839186324818-8il0q3v9im62jn2vho8p89s227nb245g.apps.googleusercontent.com',
   GITHUB_URL: 'https:\x2F\x2Fictsru.github.io/NetPulse/',
@@ -485,8 +485,10 @@ let DEPARTMENTS = [
  {label:"الإدارة التنفيذية للخدمات المشتركة",items:["الإدارة التنفيذية للخدمات المشتركة","إدارة الشؤون المالية","إدارة رأس المال البشري","إدارة المرافق","الإدارة الهندسية","إدارة المشتريات","إدارة المستودعات"]}
 ];
 
-const DEFAULT_ISSUE = 'بطء الإنترنت';
-const ISSUE_TYPES = ['بطء الإنترنت','انقطاع كامل','انقطاع متقطع','ضعف إشارة Wi-Fi','تعذّر الاتصال بالشبكة اللاسلكية','تعذّر تسجيل الدخول للشبكة','بطء نظام أو منصة محددة','أخرى'];
+const POSITIVE_ISSUE = 'الشبكة مستقرة';   
+const DEFAULT_ISSUE = POSITIVE_ISSUE;
+const isPositive = t => (t && t.issueType) === POSITIVE_ISSUE;
+const ISSUE_TYPES = [POSITIVE_ISSUE,'بطء الإنترنت','انقطاع كامل','انقطاع متقطع','ضعف إشارة Wi-Fi','تعذّر الاتصال بالشبكة اللاسلكية','تعذّر تسجيل الدخول للشبكة','بطء نظام أو منصة محددة','أخرى'];
 const T_STATUS = {open:['مفتوح','c-bad'],review:['قيد المراجعة','c-info'],progress:['قيد المعالجة','c-warn'],resolved:['تم الحل','c-ok'],closed:['مغلق','c-grey']};
 const N_STATUS = {ok:['مستقرة','c-ok','var(--ok)'],warn:['تنبيه','c-warn','var(--warn)'],slow:['يوجد بطء','c-bad','var(--bad)'],down:['انقطاع','c-bad','var(--bad)'],maintenance:['صيانة مجدولة','c-info','var(--info)'],unknown:['لا توجد بيانات','c-grey','var(--grey)']};
 const SOURCE_AR = {monitoring:'بيانات المراقبة الفعلية',manual:'تحديث من الفريق الفني',estimate:'مؤشر تقديري من قياسات المستخدمين والبلاغات'};
@@ -508,7 +510,7 @@ function dur(ms){ if(!(ms>0)) return '—'; const m=Math.round(ms/60000); if(m<6
 function median(a){ if(!a.length) return 0; const s=[...a].sort((x,y)=>x-y), m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; }
 function localInput(d=new Date()){ const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
 const ERR_AR = {AUTH_DOMAIN:'يُسمح بالدخول بالبريد الجامعي فقط (@sr.edu.sa أو @srcolleges.org).',BAD_MOBILE:'رقم الجوال غير صحيح. استخدم الصيغة 05XXXXXXXX.',AUTH_INVALID:'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجددًا.',AUTH_REQUIRED:'يرجى تسجيل الدخول.',AUTH_AUDIENCE:'إعداد معرّف التطبيق غير مطابق في الخادم.',FORBIDDEN:'لا تملك صلاحية لهذا الإجراء.',MISSING_FIELDS:'يرجى تعبئة الحقول المطلوبة.',NOT_FOUND:'لم يُعثر على السجل.',BAD_ANSWER:'إجابة غير صالحة.',BAD_EMAIL:'اكتب بريدك الجامعي كاملًا، مثل name@srcolleges.org',OTP_WRONG:'الرمز غير صحيح، تأكد منه وحاول مرة أخرى.',OTP_EXPIRED:'انتهت صلاحية الرمز أو تجاوزت عدد المحاولات — اطلب رمزًا جديدًا.',OTP_TOO_MANY:'طلبت رموزًا كثيرة خلال ساعة — حاول لاحقًا.',ATTACH_COUNT:'يمكن إرفاق 3 ملفات كحد أقصى.',ATTACH_TYPE:'نوع ملف غير مدعوم — المسموح: صور، PDF، نص، Word، Excel.',ATTACH_SIZE:'حجم المرفقات كبير — 5 ميجابايت لكل ملف و10 ميجابايت للمجموع.'};
-const LOG_AR = {created:'إنشاء البلاغ',updated:'تحديث',confirmed:'أكّد المستخدم الحل',reopened:'أُعيد فتح البلاغ','auto-closed':'إغلاق تلقائي'};
+const LOG_AR = {positive:'ملاحظة إيجابية — الشبكة مستقرة',created:'إنشاء البلاغ',updated:'تحديث',confirmed:'أكّد المستخدم الحل',reopened:'أُعيد فتح البلاغ','auto-closed':'إغلاق تلقائي'};
 const FB_AR = {yes:['حُلّت ✓','c-ok'],no:['لم تُحل ✗','c-bad'],none:['بدون رد','c-grey']};
 
 
@@ -1191,9 +1193,10 @@ async function submitReport(ev){
     const out = await api('createTicket',{data});
     if (!S.user.mobile) S.user.mobile = data.mobile;
     S.tickets = (await api('myTickets')).tickets;
-    $('#rside').outerHTML = `<div class="success card" id="rside"><div class="big"><i data-lucide="check"></i></div><h3 style="justify-content:center;color:var(--ok)">تم استلام البلاغ</h3><div class="hint">وتم تحويله إلى الفريق الفني</div><div class="hint" style="margin-top:10px">رقم البلاغ:</div><div class="tno en">${esc(out.ticketId)}</div><div class="hint">${fmtDT(new Date().toISOString())}</div><button class="btn sec" style="margin-top:12px" onclick="openTicket('${esc(out.ticketId)}')">متابعة البلاغ</button></div>`;
+    const pos = data.issueType===POSITIVE_ISSUE;
+    $('#rside').outerHTML = `<div class="success card" id="rside"><div class="big"><i data-lucide="check"></i></div><h3 style="justify-content:center;color:var(--ok)">${pos?'شكرًا لملاحظتك':'تم استلام البلاغ'}</h3><div class="hint">${pos?'سجّلنا أن الشبكة مستقرة في موقعك':'وتم تحويله إلى الفريق الفني'}</div><div class="hint" style="margin-top:10px">${pos?'رقم الملاحظة:':'رقم البلاغ:'}</div><div class="tno en">${esc(out.ticketId)}</div><div class="hint">${fmtDT(new Date().toISOString())}</div><button class="btn sec" style="margin-top:12px" onclick="openTicket('${esc(out.ticketId)}')">${pos?'عرض الملاحظة':'متابعة البلاغ'}</button></div>`;
     $('#rform').reset(); $('#ro').value=localInput(); $('#rcnt').textContent='0/500'; S.files=[]; renderFiles();
-    toast('تم إرسال البلاغ '+out.ticketId);
+    toast((pos?'تم تسجيل ملاحظتك ':'تم إرسال البلاغ ')+out.ticketId);
   } catch(e){ toast(e.message); }
   b.disabled=false; b.innerHTML='<i data-lucide="send"></i>إرسال البلاغ'; icons();
 }
@@ -1334,7 +1337,7 @@ async function loadTeam(){ S.team = await api('teamData'); S.buildings = S.team.
 async function vTeam(){
   $('#main').innerHTML = `<div class="view">${head('bar-chart-3','لوحة متابعة الفريق الفني','مراقبة البلاغات وحالة الشبكة في جميع مباني الجامعة.')}<div class="empty">جارٍ التحميل…</div></div>`;
   let d; try { d = await loadTeam(); } catch(e){ $('#main .view').insertAdjacentHTML('beforeend', `<div class="alert c-bad">${esc(e.message)}</div>`); return; }
-  const T=d.tickets, now=Date.now();
+  const T=d.tickets.filter(t=>!isPositive(t)), now=Date.now();
   const openL = T.filter(t=>['open','review','progress'].includes(t.status));
   const month = T.filter(t=>new Date(t.createdAt).getMonth()===new Date().getMonth() && new Date(t.createdAt).getFullYear()===new Date().getFullYear());
   const resp = T.filter(t=>t.firstResponseAt && now-new Date(t.createdAt)<7*864e5).map(t=>new Date(t.firstResponseAt)-new Date(t.createdAt));
@@ -1382,7 +1385,7 @@ function miniTickets(list){
 }
 function trend(days, btn){
   if (btn){ btn.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.add('sec')); btn.classList.remove('sec'); }
-  const labels=[], data=[]; const T=S.team.tickets;
+  const labels=[], data=[]; const T=S.team.tickets.filter(t=>!isPositive(t));
   for (let i=days-1;i>=0;i--){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-i); const e=new Date(d); e.setDate(e.getDate()+1);
     labels.push(d.toLocaleDateString(LOC,{day:'numeric',month:'short'})); data.push(T.filter(t=>{const c=new Date(t.createdAt); return c>=d&&c<e;}).length); }
   if (S.charts.t) S.charts.t.destroy();
@@ -1522,7 +1525,7 @@ async function demoApi(action,p){
     case 'createTicket': { const d=p.data; if(!d.building||!d.issueType) throw new Error(ERR_AR.MISSING_FIELDS);
       const id='NP-'+(++db.seq); const now=new Date().toISOString();
       if(!mobileOk(d.mobile)) throw new Error(ERR_AR.BAD_MOBILE); if(!db.mobile) db.mobile=demoNorm(d.mobile);
-      db.tickets.unshift({id,mobile:demoNorm(d.mobile),createdAt:now,email:u.email,name:u.name,department:d.department,building:d.building,spot:d.spot,issueType:d.issueType,connection:d.connection,occurredAt:d.occurredAt||now,description:d.description,status:'open',priority:d.issueType==='انقطاع كامل'?'high':'medium',assignee:'',firstResponseAt:'',resolvedAt:'',updatedAt:now,resolution:'',test:d.test,attachments:(d.attachments||[]).map(a=>({name:a.name,type:a.type,size:Math.round(a.data.length*0.75),url:a.data}))});
+      db.tickets.unshift({id,mobile:demoNorm(d.mobile),createdAt:now,email:u.email,name:u.name,department:d.department,building:d.building,spot:d.spot,issueType:d.issueType,connection:d.connection,occurredAt:d.occurredAt||now,description:d.description,status:d.issueType===POSITIVE_ISSUE?'closed':'open',priority:d.issueType===POSITIVE_ISSUE?'low':d.issueType==='انقطاع كامل'?'high':'medium',assignee:'',firstResponseAt:'',resolvedAt:d.issueType===POSITIVE_ISSUE?now:'',updatedAt:now,resolution:d.issueType===POSITIVE_ISSUE?'ملاحظة إيجابية — الشبكة مستقرة':'',test:d.test,attachments:(d.attachments||[]).map(a=>({name:a.name,type:a.type,size:Math.round(a.data.length*0.75),url:a.data}))});
       db.log.push({at:now,ticketId:id,action:'created',status:'open',note:'',by:u.email}); demoSave(db); return {ok:true,ticketId:id}; }
     case 'myTickets': return {ok:true,tickets:mine()};
     case 'getTicket': { const t=db.tickets.find(x=>x.id===p.ticketId); if(!t) throw new Error(ERR_AR.NOT_FOUND); return {ok:true,ticket:t,log:db.log.filter(l=>l.ticketId===t.id)}; }
@@ -1893,7 +1896,7 @@ NP_LOGOS['sru_logo'] = [
     });
   } catch (e) { console.warn('logo load failed', e); }
 })();
-window.NP_END = '4.0';   
+window.NP_END = '4.1';   
 </script>
 </body>
 </html>

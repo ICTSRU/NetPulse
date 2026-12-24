@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v4.1 — 2026-12-24
+- Issue type «الشبكة مستقرة» (default): saved as a closed positive note, thank-you e-mail, no team alert, excluded from all KPIs and the weekly report
+
 ## v4.0 — 2026-12-24
 - Report form: department field removed; issue type defaults to «بطء الإنترنت»; server no longer requires department
 

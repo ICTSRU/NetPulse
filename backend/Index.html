@@ -254,6 +254,12 @@ a.att{text-decoration:none;color:var(--ink)} a.att:hover{border-color:var(--purp
 .mini-b{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed var(--border);font-size:13px}
 .mini-b:last-child{border-bottom:0}
 
+/* ---------- marketing (staff) ---------- */
+.mk-grid{display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.6fr);gap:12px}
+.mk-card{display:flex;flex-direction:column;gap:10px;min-height:0}
+.mk-prev{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--grey-bg);border-radius:6px;padding:10px;overflow:hidden}
+.mk-prev img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 6px 18px rgba(36,20,54,.25);border-radius:3px;display:block}
+.mk-actions{display:flex;flex-wrap:wrap;gap:8px}
 /* ---------- timeline / drawer / modal ---------- */
 .timeline{list-style:none;margin:0;padding:0}
 .timeline li{position:relative;padding:0 26px 14px 0;border-right:2px solid var(--purple-light);margin-right:8px}
@@ -399,6 +405,7 @@ a.att{text-decoration:none;color:var(--ink)} a.att:hover{border-color:var(--purp
     <a href="#team" data-v="team" class="staff"><i data-lucide="bar-chart-3"></i>لوحة الفريق</a>
     <a href="#tickets" data-v="tickets" class="staff"><i data-lucide="list-checks"></i>إدارة البلاغات</a>
     <a href="#netadmin" data-v="netadmin" class="staff"><i data-lucide="radio-tower"></i>حالة الشبكة</a>
+    <a href="#marketing" data-v="marketing" class="staff"><i data-lucide="image"></i>الملصقات</a>
   </nav>
   <main id="main"></main>
   <footer class="appfoot sru-tech-bg-dark">
@@ -453,7 +460,7 @@ setTimeout(function(){
 
 
 const CONFIG = {
-  VERSION: '3.8',
+  VERSION: '3.9',
   API_URL: 'https:\x2F\x2Fscript.google.com/macros/s/AKfycbzkYXiwgENHM9WlCBCsuYkMDK347diwDi_aJPLrPHy7zTFO6OERgpIRVf3OrngYUwdDuw/exec',
   CLIENT_ID: '839186324818-8il0q3v9im62jn2vho8p89s227nb245g.apps.googleusercontent.com',
   GITHUB_URL: 'https:\x2F\x2Fictsru.github.io/NetPulse/',
@@ -777,8 +784,8 @@ window.addEventListener('hashchange', route);
 function route(){
   if (!S.user) return;
   let v = (location.hash||'#home').slice(1);
-  const views = {home:vHome,speed:vSpeed,report:vReport,track:vTrack,status:vStatus,policy:vPolicy,team:vTeam,tickets:vTickets,netadmin:vNetAdmin};
-  if (!views[v] || (['team','tickets','netadmin'].includes(v) && !isStaff())) v='home';
+  const views = {home:vHome,speed:vSpeed,report:vReport,track:vTrack,status:vStatus,policy:vPolicy,team:vTeam,tickets:vTickets,netadmin:vNetAdmin,marketing:vMarketing};
+  if (!views[v] || (['team','tickets','netadmin','marketing'].includes(v) && !isStaff())) v='home';
   S.view = v;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active', a.dataset.v===v));
   const act=document.querySelector('#nav a.active'); if(act && window.innerWidth<=820) act.scrollIntoView({block:'nearest',inline:'center'});
@@ -1440,6 +1447,36 @@ function vNetAdmin(){
   </div></div>`;
   icons();
 }
+
+const MK_BASE = CONFIG.GITHUB_URL + 'assets/marketing/';
+function vMarketing(){
+  const f = n => MK_BASE + n;
+  $('#main').innerHTML = `<div class="view">${head('image','الملصقات ومواد التعريف','ملصق المنصة الطولي (A4) وتصميم الشاشات العرضي — افتح الملف للطباعة أو احفظه PDF.')}
+  <div class="mk-grid fill">
+    <div class="card mk-card">
+      <div class="row"><h3><i data-lucide="file-text"></i>الملصق الطولي — A4</h3><span class="spacer"></span><span class="chip c-purple">210×297 مم</span></div>
+      <div class="mk-prev"><img src="${f('poster-preview.jpg')}" alt="معاينة ملصق نبض الشبكة A4"></div>
+      <div class="mk-actions">
+        <a class="btn sm" href="${f('NetPulse-Poster-A4.pdf')}" target="_blank" rel="noopener"><i data-lucide="printer"></i>فتح للطباعة</a>
+        <a class="btn sec sm" href="${f('NetPulse-Poster-A4.pdf')}" download><i data-lucide="download"></i>حفظ PDF</a>
+        <a class="btn sec sm" href="${f('NetPulse-Poster-A4-print-bleed3mm.pdf')}" download title="216×303 مم — هامش قص 3 مم للمطبعة"><i data-lucide="scissors"></i>نسخة المطبعة</a>
+      </div>
+      <p class="hint" style="margin:0">الطابعة المكتبية: اختر «الحجم الفعلي 100%» وفعّل طباعة ألوان الخلفية. «نسخة المطبعة» بهامش قص 3 مم.</p>
+    </div>
+    <div class="card mk-card">
+      <div class="row"><h3><i data-lucide="monitor"></i>التصميم العرضي — شاشات العرض</h3><span class="spacer"></span><span class="chip c-info">16:9 · 1920×1080</span></div>
+      <div class="mk-prev"><img src="${f('screen-preview.jpg')}" alt="معاينة تصميم نبض الشبكة للشاشات"></div>
+      <div class="mk-actions">
+        <a class="btn sm" href="${f('NetPulse-Screen-16x9.pdf')}" target="_blank" rel="noopener"><i data-lucide="printer"></i>فتح للطباعة</a>
+        <a class="btn sec sm" href="${f('NetPulse-Screen-16x9.pdf')}" download><i data-lucide="download"></i>حفظ PDF</a>
+        <a class="btn sec sm" href="${f('NetPulse-Screen-1920x1080.png')}" download><i data-lucide="image"></i>صورة Full HD</a>
+        <a class="btn sec sm" href="${f('NetPulse-Screen-4K.png')}" download><i data-lucide="image"></i>صورة 4K</a>
+      </div>
+      <p class="hint" style="margin:0">للشاشات الرقمية استخدم الصورة (PNG) بدقة الشاشة: Full HD أو 4K. رمز QR يُقرأ من الملفين ويفتح المنصة.</p>
+    </div>
+  </div></div>`;
+  icons();
+}
 async function sendReportNow(b){ b.disabled=true; try{ const o=await api('sendWeeklyReport'); toast('أُرسل التقرير إلى '+o.sentTo); }catch(e){ toast(e.message); } b.disabled=false; }
 async function saveNet(ev){ ev.preventDefault(); try{ const o=await api('setBuildingStatus',{data:{building:$('#nb').value,status:$('#ns').value,note:$('#nn').value}}); S.buildings=o.buildings; toast('تم نشر الحالة'); ev.target.reset(); }catch(e){ toast(e.message); } }
 
@@ -1859,7 +1896,7 @@ NP_LOGOS['sru_logo'] = [
     });
   } catch (e) { console.warn('logo load failed', e); }
 })();
-window.NP_END = '3.8';   
+window.NP_END = '3.9';   
 </script>
 </body>
 </html>

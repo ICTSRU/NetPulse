@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v3.9 — 2026-12-24
+- Staff tab «الملصقات»: print or save the A4 poster (office + print-shop bleed) and the 16:9 screen design (PDF, Full HD and 4K PNG)
+
 ## v3.8 — 2026-12-24
 ### Added — automatic sign-in
 - **GitHub page:** after the first sign-in the server issues a NetPulse session (30 days) kept in the browser; later visits open the platform directly, with no Google step and no click.

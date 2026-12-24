@@ -2,7 +2,7 @@
  * ============================================================
  *  نبض الشبكة — SRU NetPulse (منصة جودة الإنترنت)
  *  Backend: Google Apps Script + Google Sheets
- *  Version: 3.8  (2026-12-24)
+ *  Version: 3.9  (2026-12-24)
  *  Owner:   ICTD — IT Operations Center (ITOC)
  * ============================================================
  *  Script Properties (Project Settings → Script properties):
@@ -35,7 +35,7 @@
 const DEFAULT_CLIENT_ID = '839186324818-8il0q3v9im62jn2vho8p89s227nb245g.apps.googleusercontent.com';
 const DEFAULT_APP_URL = 'https://ictsru.github.io/NetPulse/';
 
-const APP = { NAME: 'SRU NetPulse', VERSION: '3.8' };
+const APP = { NAME: 'SRU NetPulse', VERSION: '3.9' };
 
 const SHEETS = {
   SIGNIN:   { name: 'SignInLog',     headers: ['Timestamp', 'Email', 'Name', 'Date', 'Time', 'Role', 'Client', 'Mobile'] },

@@ -16,7 +16,9 @@
  *    CLIENT_ID       (mode B only) Google OAuth Web Client ID used by the frontend
  *    ALLOWED_DOMAINS (optional) comma-separated, default: sr.edu.sa,srcolleges.org
  *    ADMIN_EMAILS    (optional) comma-separated bootstrap admins
- *    NOTIFY_EMAIL    (optional) NOC/helpdesk mailbox notified on every new ticket
+ *    NEW_TICKET_TO   (optional) To: for every new/reopened ticket — default n.nawaz@sr.edu.sa
+ *    NEW_TICKET_CC   (optional) Cc: for every new/reopened ticket — default m.elmahdy@sr.edu.sa
+ *    NOTIFY_EMAIL    (optional) extra mailbox added to the To: line
  *    MONITOR_KEY     (optional) shared secret for the monitoring push endpoint
  *    STALE_HOURS     (optional) hours before a monitoring status is considered stale (default 6)
  *    AUTOCLOSE_DAYS  (optional) days after «تم الحل» with no reply before auto-close (default 3)
@@ -57,6 +59,8 @@ const PRIORITIES    = ['low', 'medium', 'high', 'critical'];
 const ROLES         = ['user', 'tech', 'admin'];
 
 /** v4.1: «الشبكة مستقرة» is a positive note, not a problem — saved closed and kept out of every KPI. */
+const DEFAULT_NEW_TICKET_TO = 'n.nawaz@sr.edu.sa';
+const DEFAULT_NEW_TICKET_CC = 'm.elmahdy@sr.edu.sa';
 const POSITIVE_ISSUE = 'الشبكة مستقرة';
 const isPositive_ = r => String(r.IssueType || r.issueType || '') === POSITIVE_ISSUE;
 
@@ -746,17 +750,17 @@ function fmtDate_(d) {
   return d ? Utilities.formatDate(new Date(d), 'Asia/Riyadh', 'yyyy/MM/dd — hh:mm a').replace('AM', 'ص').replace('PM', 'م') : '—';
 }
 
-function sendMail_(to, subject, html, preheader) {
+function sendMail_(to, subject, html, preheader, cc) {
   if (prop_('SEND_EMAILS') === 'false' || !to) return;
   try {
     MailApp.sendEmail({
-      to: to, subject: subject, name: 'نبض الشبكة — SRU NetPulse',
+      to: to, cc: cc || '', subject: subject, name: 'نبض الشبكة — SRU NetPulse',
       noReply: true, htmlBody: html, inlineImages: brandBlobs_(),
       body: preheader + '\n' + appUrl_()
     });
   } catch (e) {
     // noReply is only allowed for Google Workspace accounts — retry without it
-    try { MailApp.sendEmail({ to: to, subject: subject, name: 'نبض الشبكة — SRU NetPulse', htmlBody: html, inlineImages: brandBlobs_(), body: preheader }); }
+    try { MailApp.sendEmail({ to: to, cc: cc || '', subject: subject, name: 'نبض الشبكة — SRU NetPulse', htmlBody: html, inlineImages: brandBlobs_(), body: preheader }); }
     catch (e2) { console.warn('mail failed', e2); }
   }
 }
@@ -795,7 +799,10 @@ function notifyNewTicket_(id, user, d, desc) {
       note: 'لتسريع المعالجة، يمكنك إجراء قياس للسرعة من المنصة وإرفاقه بالبلاغ.'
     }), 'تم استلام بلاغك ' + id);
 
-  const noc = prop_('NOTIFY_EMAIL');
+  // v4.5: every new ticket → NEW_TICKET_TO (default n.nawaz@sr.edu.sa), cc NEW_TICKET_CC (default m.elmahdy@sr.edu.sa);
+  // NOTIFY_EMAIL, if set, is added to the To line.
+  const noc = [prop_('NEW_TICKET_TO') || DEFAULT_NEW_TICKET_TO, prop_('NOTIFY_EMAIL')].filter(String).join(',');
+  const nocCc = prop_('NEW_TICKET_CC') || DEFAULT_NEW_TICKET_CC;
   if (noc) {
     const t = d.test ? num_(d.test.download) + ' ↓ / ' + num_(d.test.upload) + ' ↑ Mbps · ' + num_(d.test.ping) + ' ms' + (d.test.jitter != null && d.test.jitter !== '' ? ' · Jitter ' + num_(d.test.jitter) + ' ms' : '') + (d.test.loss != null && d.test.loss !== '' ? ' · Loss ' + num_(d.test.loss) + '%' : '') : 'لم يُرفق قياس';
     sendMail_(noc, '[NetPulse] بلاغ جديد ' + id + ' — ' + d.building + ' — ' + d.issueType,
@@ -815,7 +822,7 @@ function notifyNewTicket_(id, user, d, desc) {
           ['المرفقات', attachHtml_(d.attachmentsSaved)]
         ],
         button: { text: 'فتح البلاغ في المنصة', url: ticketUrl_(id) }
-      }), 'بلاغ جديد ' + id);
+      }), 'بلاغ جديد ' + id, nocCc);
   }
 }
 
@@ -862,7 +869,8 @@ function notifyResolved_(email, id, note) {
 }
 
 function notifyReopen_(id, user, building, issueType, note, assignee) {
-  const noc = prop_('NOTIFY_EMAIL');
+  const noc = [prop_('NEW_TICKET_TO') || DEFAULT_NEW_TICKET_TO, prop_('NOTIFY_EMAIL')].filter(String).join(',');
+  const nocCc = prop_('NEW_TICKET_CC') || DEFAULT_NEW_TICKET_CC;
   if (!noc) return;
   sendMail_(noc, '[NetPulse] أُعيد فتح البلاغ ' + id + ' — المشكلة لم تُحل',
     mailShell_({
@@ -878,7 +886,7 @@ function notifyReopen_(id, user, building, issueType, note, assignee) {
         ['تعليق المستخدم', esc_(note || '—')]
       ],
       button: { text: 'فتح البلاغ في المنصة', url: ticketUrl_(id) }
-    }), 'أُعيد فتح البلاغ ' + id);
+    }), 'أُعيد فتح البلاغ ' + id, nocCc);
 }
 
 function notifyAssignee_(email, name, by, row, c) {

@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v4.5 — 2026-12-27
+- New and reopened ticket e-mails: To n.nawaz@sr.edu.sa, Cc m.elmahdy@sr.edu.sa (configurable via NEW_TICKET_TO / NEW_TICKET_CC)
+
 ## v4.4 — 2026-12-24
 - Policy page always shows the repo PDF (ICTD-025P) — the Drive copy from POLICY_URL is no longer used
 

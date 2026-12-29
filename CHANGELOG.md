@@ -1,5 +1,8 @@
 # Changelog — SRU NetPulse
 
+## v4.6 — 2026-12-29
+- Speed test: resilient engine — long warm-up, slow/lost probes skipped, per-chunk guards, automatic fallback server (GitHub Pages) when Cloudflare is blocked, clearer error messages
+
 ## v4.5 — 2026-12-27
 - New and reopened ticket e-mails: To n.nawaz@sr.edu.sa, Cc m.elmahdy@sr.edu.sa (configurable via NEW_TICKET_TO / NEW_TICKET_CC)
 

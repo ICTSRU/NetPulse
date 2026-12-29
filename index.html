@@ -892,7 +892,8 @@ function qualityScores(t){
   const G=['q-ok','جيد'], O=['q-warn','مقبول'], P=['q-bad','ضعيف'];
   const stream = (t.download>=25 && ld<200 && loss<2)?G : (t.download>=8 && loss<5)?O : P;
   const game   = (t.ping<50 && t.jitter<20 && loss<1)?G : (t.ping<100 && t.jitter<40 && loss<3)?O : P;
-  const video  = (t.download>=5 && t.upload>=3 && t.ping<80 && t.jitter<30 && loss<1)?G : (t.download>=2 && t.upload>=1 && t.ping<150 && t.jitter<50 && loss<3)?O : P;
+  const up = n(t.upload) ? t.upload : null;   // upload unknown on the fallback server
+  const video  = (t.download>=5 && (up===null||up>=3) && t.ping<80 && t.jitter<30 && loss<1)?G : (t.download>=2 && (up===null||up>=1) && t.ping<150 && t.jitter<50 && loss<3)?O : P;
   return [['بث الفيديو','tv',...stream],['الألعاب الإلكترونية','gamepad-2',...game],['مكالمات الفيديو','video',...video]];
 }
 function vSpeed(){
@@ -953,12 +954,28 @@ function verdict(t){
 }
 function showVerdict(t){ const v=verdict(t); $('#sresult').innerHTML = `<div class="alert ${v[1]}"><i data-lucide="${v[2]}"></i>الحالة: ${v[0]}</div>`; icons(); }
 
-/* one latency probe: zero-byte request; subtract server processing time when Cloudflare reports it */
-async function probe(base, timeoutMs){
-  const ctl = new AbortController(); const tm = setTimeout(()=>ctl.abort(), timeoutMs||2000);
+/* ===== Speed-test servers (v4.6) =====
+ * Primary: Cloudflare (download, upload, server timing). Fallback: the platform's own GitHub Pages files
+ * (download + latency only) — used automatically when Cloudflare is blocked or unreachable from the network. */
+const SPEED_SERVERS = {
+  cloudflare: { id:'cloudflare', label:'speed.cloudflare.com',
+    ping: () => CONFIG.SPEED_SERVER + '/__down?bytes=0&r=' + Math.random(),
+    down: b => CONFIG.SPEED_SERVER + '/__down?bytes=' + b + '&r=' + Math.random(),
+    up:   () => CONFIG.SPEED_SERVER + '/__up?r=' + Math.random(),
+    downSizes: [1e5,1e6,5e6,10e6,25e6,25e6,50e6] },
+  github: { id:'github', label:'ictsru.github.io',
+    ping: () => CONFIG.GITHUB_URL + 'assets/speed/ping.txt?r=' + Math.random(),
+    down: b => CONFIG.GITHUB_URL + 'assets/speed/' + (b > 2e6 ? '8mb' : '1mb') + '.bin?r=' + Math.random(),
+    up: null,
+    downSizes: [1e6,8e6,8e6,8e6] }
+};
+/* one latency probe; subtracts server processing time when the server reports it */
+async function probe(srv, timeoutMs){
+  const ctl = new AbortController(); const tm = setTimeout(()=>ctl.abort(), timeoutMs||3000);
   try{
     const t0=performance.now();
-    const r=await fetch(`${base}/__down?bytes=0&r=${Math.random()}`,{cache:'no-store',signal:ctl.signal});
+    const r=await fetch(srv.ping(),{cache:'no-store',signal:ctl.signal});
+    if (!r.ok) throw new Error('HTTP '+r.status);
     await r.arrayBuffer();
     let ms=performance.now()-t0;
     const st=r.headers.get('server-timing'); const m=st && /dur=([\d.]+)/.exec(st);
@@ -966,81 +983,114 @@ async function probe(base, timeoutMs){
     return ms;
   } finally { clearTimeout(tm); }
 }
+async function tryProbe(srv, timeoutMs){ try { return await probe(srv, timeoutMs); } catch(e){ return null; } }
 function jitterOf(a){ return a.length<2?0:a.slice(1).reduce((s,p,i)=>s+Math.abs(p-a[i]),0)/(a.length-1); }
 /* background probes while the line is busy (loaded latency) */
-function loadedProbe(base){
+function loadedProbe(srv){
   const out=[]; let on=true;
-  (async()=>{ while(on){ try{ out.push(await probe(base,3000)); }catch(e){} await new Promise(r=>setTimeout(r,250)); } })();
+  (async()=>{ while(on){ const v=await tryProbe(srv,3000); if(v!==null) out.push(v); await new Promise(r=>setTimeout(r,250)); } })();
   return { stop(){ on=false; return out; } };
+}
+/* pick a reachable server: Cloudflare first (one warm-up with a long timeout — DNS + TLS on slow Wi-Fi), then the fallback */
+async function pickServer(){
+  setGauge(0,'الاتصال بخادم القياس…','ms');
+  for (const srv of [SPEED_SERVERS.cloudflare, SPEED_SERVERS.github]) {
+    for (let k=0;k<2;k++) if (await tryProbe(srv, 8000) !== null) return srv;
+  }
+  return null;
 }
 
 async function runSpeedTest(){
   const btn=$('#sgo'); btn.disabled=true; $('#srep').classList.add('hidden'); $('#sresult').innerHTML='';
-  const base = CONFIG.SPEED_SERVER;
   const t = {download:DASH,upload:DASH,ping:DASH,jitter:DASH};
   const paint=()=>{ $('#smetrics').innerHTML=metricsHTML(t); $('#sdetail').innerHTML=detailHTML(t); $('#squal').innerHTML=qualityHTML(t); icons(); };
   paint();
+  const notes=[];
   try {
-    /* 0) server location / ISP (optional) */
-    try { const m = await (await fetch(`${base}/meta`,{cache:'no-store'})).json();
-      t.colo=m.colo||''; t.city=m.city||''; t.isp=m.asOrganization||''; t.ip=m.clientIp||''; } catch(e){}
+    const srv = await pickServer();
+    if (!srv) throw new Error('NO_SERVER');
+    t.server = srv.label;
+    if (srv.id==='github') notes.push('خادم Cloudflare غير متاح من شبكتك (قد يكون محجوبًا بجدار الحماية)، فاستُخدم خادم بديل. قياس الرفع غير متاح على الخادم البديل.');
 
-    /* 1) idle latency & jitter — 20 probes */
+    /* 0) server location / ISP (Cloudflare only, optional) */
+    if (srv.id==='cloudflare') {
+      try { const m = await (await fetch(CONFIG.SPEED_SERVER+'/meta',{cache:'no-store'})).json();
+        t.colo=m.colo||''; t.city=m.city||''; t.isp=m.asOrganization||''; t.ip=m.clientIp||''; } catch(e){}
+    } else { t.colo='GitHub'; t.city=''; }
+
+    /* 1) idle latency & jitter — up to 20 good probes in 26 tries; a slow or lost probe no longer stops the test */
     const pings=[];
-    for (let i=0;i<21;i++){ const ms=await probe(base,2000); if(i) { pings.push(ms); setGauge(ms,'قياس زمن الاستجابة…','ms'); } }
+    for (let i=0;i<26 && pings.length<20;i++){ const ms=await tryProbe(srv,3000); if(ms!==null){ pings.push(ms); setGauge(ms,'قياس زمن الاستجابة…','ms'); } }
+    if (!pings.length) throw new Error('NO_PING');
     t.ping = Math.round(median(pings)); t.jitter = Math.round(jitterOf(pings)); t.pingSeries=pings.map(x=>Math.round(x));
     paint();
 
     /* 2) packet loss (estimate) — 40 quick probes, 2 s timeout each, 8 in flight */
     setGauge(0,'قياس فقد الحزم…','%');
     let fail=0, sent=0; const N=40;
-    const worker=async()=>{ while(sent<N){ sent++; try{ await probe(base,2000); }catch(e){ fail++; } setGauge(fail/sent*100,'قياس فقد الحزم…','%'); } };
+    const worker=async()=>{ while(sent<N){ sent++; if(await tryProbe(srv,2000)===null) fail++; setGauge(fail/sent*100,'قياس فقد الحزم…','%'); } };
     await Promise.all(Array.from({length:8},worker));
     t.lossSent=N; t.lossFail=fail; t.loss=+(fail/N*100).toFixed(1);
     paint();
 
-    /* 3) download (streamed, live gauge + loaded latency) */
-    const downSamples=[], downSeries=[]; const sizes=[1e5,1e6,5e6,10e6,25e6,25e6,50e6]; const dStart=performance.now();
-    let lp = loadedProbe(base), lastTick=0;
-    for (const bytes of sizes){
-      const t0=performance.now(); const r=await fetch(`${base}/__down?bytes=${bytes}&r=${Math.random()}`,{cache:'no-store'});
-      const reader=r.body.getReader(); let got=0;
-      for(;;){ const {done,value}=await reader.read(); if(done) break; got+=value.length;
-        const now=performance.now(), el=(now-t0)/1000;
-        if(el>0.05){ const v=got*8/el/1e6; setGauge(v,'قياس سرعة التحميل…');
-          if(now-lastTick>200){ lastTick=now; downSeries.push(+v.toFixed(1)); t.downSeries=downSeries; t.download=+v.toFixed(1); $('#smetrics').innerHTML=metricsHTML(t); icons(); } } }
-      const sec=(performance.now()-t0)/1000; if(bytes>=1e6) downSamples.push(got*8/sec/1e6);
+    /* 3) download (streamed, live gauge + loaded latency); each chunk guarded */
+    const downSamples=[], downSeries=[]; const dStart=performance.now();
+    let lp = loadedProbe(srv), lastTick=0;
+    for (const bytes of srv.downSizes){
+      const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(), 15000);
+      try {
+        const t0=performance.now(); const r=await fetch(srv.down(bytes),{cache:'no-store',signal:ctl.signal});
+        if (!r.ok) throw new Error('HTTP '+r.status);
+        const reader=r.body.getReader(); let got=0;
+        for(;;){ const {done,value}=await reader.read(); if(done) break; got+=value.length;
+          const now=performance.now(), el=(now-t0)/1000;
+          if(el>0.05){ const v=got*8/el/1e6; setGauge(v,'قياس سرعة التحميل…');
+            if(now-lastTick>200){ lastTick=now; downSeries.push(+v.toFixed(1)); t.downSeries=downSeries; t.download=+v.toFixed(1); $('#smetrics').innerHTML=metricsHTML(t); icons(); } } }
+        const sec=(performance.now()-t0)/1000; if(got>=1e6) downSamples.push(got*8/sec/1e6);
+      } catch(e){ if (downSamples.length) break; } finally { clearTimeout(tm); }
       if (performance.now()-dStart>12000) break;
     }
     let lat=lp.stop(); t.loadedDown = lat.length?Math.round(median(lat)):null;
-    t.download = +(topAvg(downSamples)).toFixed(1);
+    t.download = downSamples.length ? +(topAvg(downSamples)).toFixed(1) : DASH;
+    if (!downSamples.length) notes.push('تعذّر إكمال قياس التحميل.');
     paint();
 
-    /* 4) upload (+ loaded latency) */
-    const upSamples=[], upSeries=[]; const uStart=performance.now();
-    lp = loadedProbe(base);
-    for (const bytes of [1e5,1e6,2e6,5e6,5e6,10e6]){
-      const blob=new Blob([new Uint8Array(bytes)]); const t0=performance.now();
-      await fetch(`${base}/__up?r=${Math.random()}`,{method:'POST',body:blob,cache:'no-store'});
-      const sec=(performance.now()-t0)/1000; const mbps=bytes*8/sec/1e6; if(bytes>=1e6) upSamples.push(mbps);
-      upSeries.push(+mbps.toFixed(1)); t.upSeries=upSeries; t.upload=+mbps.toFixed(1);
-      setGauge(mbps,'قياس سرعة الرفع…'); $('#smetrics').innerHTML=metricsHTML(t); icons();
-      if (performance.now()-uStart>10000) break;
+    /* 4) upload (+ loaded latency) — Cloudflare only */
+    if (srv.up) {
+      const upSamples=[], upSeries=[]; const uStart=performance.now();
+      lp = loadedProbe(srv);
+      for (const bytes of [1e5,1e6,2e6,5e6,5e6,10e6]){
+        try {
+          const blob=new Blob([new Uint8Array(bytes)]); const t0=performance.now();
+          const r=await fetch(srv.up(),{method:'POST',body:blob,cache:'no-store'});
+          if (!r.ok) throw new Error('HTTP '+r.status);
+          const sec=(performance.now()-t0)/1000; const mbps=bytes*8/sec/1e6; if(bytes>=1e6) upSamples.push(mbps);
+          upSeries.push(+mbps.toFixed(1)); t.upSeries=upSeries; t.upload=+mbps.toFixed(1);
+          setGauge(mbps,'قياس سرعة الرفع…'); $('#smetrics').innerHTML=metricsHTML(t); icons();
+        } catch(e){ break; }
+        if (performance.now()-uStart>10000) break;
+      }
+      lat=lp.stop(); t.loadedUp = lat.length?Math.round(median(lat)):null;
+      t.upload = upSamples.length ? +(topAvg(upSamples)).toFixed(1) : DASH;
+      if (!upSamples.length) notes.push('تعذّر قياس سرعة الرفع.');
     }
-    lat=lp.stop(); t.loadedUp = lat.length?Math.round(median(lat)):null;
-    t.upload = +(topAvg(upSamples)).toFixed(1);
 
     const conn = (navigator.connection && navigator.connection.effectiveType) || '';
     Object.assign(t,{ at:new Date().toISOString(), building: $('#sb').value, connection: $('#sc').value + (conn?` (${conn})`:'') });
     S.lastTest = t;
-    setGauge(t.download,'اكتمل القياس');
+    setGauge(typeof t.download==='number'?t.download:0,'اكتمل القياس');
     paint(); showVerdict(t);
+    if (notes.length) $('#sresult').insertAdjacentHTML('beforeend', `<div class="alert c-warn" style="margin-top:8px"><i data-lucide="info"></i><span>${notes.map(esc).join(' ')}</span></div>`);
+    icons();
     $('#srep').classList.remove('hidden');
-    api('saveSpeedTest',{data:{download:t.download, upload:t.upload, ping:t.ping, jitter:t.jitter, loss:t.loss, loadedDown:t.loadedDown, loadedUp:t.loadedUp,
-      colo:t.colo, isp:t.isp, building:t.building, connection:t.connection, server:'speed.cloudflare.com', client:navigator.userAgent.slice(0,180)}}).catch(()=>{});
+    const num=v=>typeof v==='number'&&!isNaN(v)?v:'';
+    api('saveSpeedTest',{data:{download:num(t.download), upload:num(t.upload), ping:num(t.ping), jitter:num(t.jitter), loss:t.loss, loadedDown:t.loadedDown, loadedUp:t.loadedUp,
+      colo:t.colo, isp:t.isp, building:t.building, connection:t.connection, server:t.server, client:navigator.userAgent.slice(0,180)}}).catch(()=>{});
   } catch(e){
     setGauge(0,'تعذّر القياس');
-    $('#sresult').innerHTML = `<div class="alert c-bad"><i data-lucide="wifi-off"></i>تعذّر الوصول إلى خادم القياس. تحقق من اتصالك بالشبكة ثم أعد المحاولة، أو أبلغ عن المشكلة مباشرة.</div>`;
+    const why = e && e.message==='NO_SERVER' ? 'لا يمكن الوصول إلى خادم القياس الأساسي ولا البديل من هذا الجهاز — قد تكون الشبكة منقطعة أو المواقع محجوبة.'
+              : 'انقطع الاتصال بخادم القياس أثناء الاختبار.';
+    $('#sresult').innerHTML = `<div class="alert c-bad"><i data-lucide="wifi-off"></i><span>تعذّر القياس: ${why} أعد المحاولة، أو أبلغ عن المشكلة مباشرة. <span class="hint en">(${esc(String(e && e.message || e))})</span></span></div>`;
     $('#srep').classList.remove('hidden');
   }
   btn.disabled=false; btn.innerHTML='<i data-lucide="refresh-cw"></i>إعادة القياس'; icons();
